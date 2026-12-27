@@ -48,7 +48,9 @@ export const AppointmentFormSchema = z.object({
 });
 
 export const PatientProfileFormSchema = z.object({
-  dateOfBirth: z.coerce.date().optional().nullable(),
+  dateOfBirth: z.coerce
+    .date({ message: 'Enter your date of birth' })
+    .refine(date => date <= new Date(), { message: 'Date of birth can’t be in the future' }),
   gender: z.enum(['MALE', 'FEMALE']),
   genotype: z.string().min(1),
   bloodGroup: z.string().min(1),

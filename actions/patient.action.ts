@@ -44,7 +44,7 @@ export const createPatientProfile = async (formData: z.infer<typeof PatientProfi
       data: {
         medicalRecordNumber: generateMedicalRecordNumber(),
         userId: session.user.id,
-        dateOfBirth: data.dateOfBirth ?? new Date(),
+        dateOfBirth: data.dateOfBirth,
         gender: data.gender,
         genotype: data.genotype,
         bloodGroup: data.bloodGroup,

@@ -28,7 +28,6 @@ const PatientProfileForm = ({ userId }: { userId: string }) => {
   } = useForm<PatientProfileFormInput, unknown, PatientProfileFormOutput>({
     resolver: zodResolver(PatientProfileFormSchema),
     defaultValues: {
-      // dateOfBirth: '',
       gender: undefined,
       genotype: '',
       bloodGroup: '',
@@ -101,7 +100,7 @@ const PatientProfileForm = ({ userId }: { userId: string }) => {
                     value={typeof field.value === 'string' ? field.value : ''}
                     className={`w-full px-3 py-2 bg-white border rounded-lg text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all ${errors.dateOfBirth ? 'border-red-500' : 'border-slate-200'}`}
                   />
-                  <FieldError />
+                  <FieldError errors={[errors.dateOfBirth]} />
                 </Field>
               )}
             />
