@@ -16,7 +16,7 @@ import {
 } from 'date-fns';
 import { ChevronLeft, ChevronRight, ArrowRight, Clock, User, Tag } from 'lucide-react';
 
-interface Appointment {
+export interface CalendarAppointment {
   scheduledAt: string | Date;
   scheduledTime?: string | null;
   title: string | null;
@@ -31,7 +31,7 @@ interface Appointment {
 }
 
 interface AppointmentCalendarProps {
-  appointments: Appointment[];
+  appointments: CalendarAppointment[];
 }
 
 const STATUS_COLORS: Record<string, { dot: string; badge: string; text: string }> = {
@@ -58,7 +58,7 @@ export default function AppointmentCalendar({ appointments }: AppointmentCalenda
   const hoverTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Build date -> appointments map
-  const appointmentMap = new Map<string, Appointment[]>();
+  const appointmentMap = new Map<string, CalendarAppointment[]>();
   for (const appt of appointments) {
     const key = format(new Date(appt.scheduledAt), 'yyyy-MM-dd');
     if (!appointmentMap.has(key)) appointmentMap.set(key, []);

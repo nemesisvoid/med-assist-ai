@@ -151,7 +151,7 @@ export default function RecentPatientsWidget({ recentPatients }: RecentPatientsW
                         {selectedPatient.lastAppointment.type}
                       </p>
                       <p className="text-xs text-slate-500 mt-1 line-clamp-2">
-                        "{selectedPatient.lastAppointment.reason}"
+                        &quot;{selectedPatient.lastAppointment.reason}&quot;
                       </p>
                       <p className="text-[10px] text-slate-400 font-medium mt-2">
                         {format(new Date(selectedPatient.lastAppointment.scheduledAt), 'MMM d, yyyy • h:mm a')}

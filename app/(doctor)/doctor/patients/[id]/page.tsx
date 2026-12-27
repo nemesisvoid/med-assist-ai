@@ -37,7 +37,7 @@ export default async function PatientRecordPage({ params }: { params: Promise<{ 
         <AlertTriangle className="w-16 h-16 text-rose-500 mb-4" />
         <h1 className="text-2xl font-bold text-slate-800 mb-2">Access Denied</h1>
         <p className="text-slate-500 max-w-md">
-          You are not authorized to view this patient's medical record. You can only view records for patients you have an appointment with.
+          You are not authorized to view this patient&apos;s medical record. You can only view records for patients you have an appointment with.
         </p>
         <Link href="/doctor/dashboard" className="mt-8">
           <Button variant="outline">Return to Dashboard</Button>
@@ -55,7 +55,7 @@ export default async function PatientRecordPage({ params }: { params: Promise<{ 
   
   // Filter appointments that resulted in prescriptions
   const appointmentsWithPrescriptions = appointments.filter(
-    (appt: any) => appt.clinicalNote?.prescriptions?.length > 0
+    appt => (appt.clinicalNote?.prescriptions.length ?? 0) > 0
   );
 
   return (
@@ -151,7 +151,7 @@ export default async function PatientRecordPage({ params }: { params: Promise<{ 
             </div>
           ) : (
             <div className="space-y-6 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-slate-200 before:to-transparent">
-              {appointments.map((appt: any, index: number) => (
+              {appointments.map(appt => (
                 <div key={appt.id} className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
                   {/* Timeline Node */}
                   <div className="flex items-center justify-center w-10 h-10 rounded-full border-4 border-white bg-blue-100 text-blue-600 shadow shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 z-10">
@@ -223,7 +223,7 @@ export default async function PatientRecordPage({ params }: { params: Promise<{ 
               </div>
             ) : (
               <div className="divide-y divide-slate-100">
-                {appointmentsWithPrescriptions.map((appt: any) => (
+                {appointmentsWithPrescriptions.map(appt => (
                   <div key={appt.id} className="p-6 hover:bg-slate-50/50 transition-colors">
                     <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
                       <div>
@@ -242,7 +242,7 @@ export default async function PatientRecordPage({ params }: { params: Promise<{ 
                       </Badge>
                     </div>
                     <div className="space-y-3">
-                      {appt.clinicalNote.prescriptions.map((rx: any) => (
+                      {appt.clinicalNote?.prescriptions.map(rx => (
                         <div key={rx.id} className="p-4 bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                           <div>
                             <h4 className="text-base font-bold text-slate-800 flex items-center gap-2">

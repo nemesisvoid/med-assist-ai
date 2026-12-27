@@ -164,6 +164,7 @@ export const getDoctorAppointmentById = async (appointmentId: string) => {
           prescriptions: true
         }
       },
+      followUp: true,
       doctor: {
         include: {
           doctorProfile: true,
@@ -466,7 +467,7 @@ export const applySoapDraftAction = async (appointmentId: string) => {
   }
 };
 
-export const generatePatientSummaryNotes = async (appointmentId: string, draftData?: any) => {
+export const generatePatientSummaryNotes = async (appointmentId: string, draftData?: Partial<z.infer<typeof clinicalNotesSchema>>) => {
   try {
     await requireAssignedDoctor(appointmentId, { requireOpen: true });
     const appointment = await prisma.appointment.findUnique({
@@ -556,7 +557,7 @@ DOCTOR'S CLINICAL FINDINGS:
 
 PRESCRIPTIONS:
 ${prescriptions.length > 0
-        ? prescriptions.map((p: any, i: number) =>
+        ? prescriptions.map((p, i) =>
           `${i + 1}. ${p.medicationName} — ${p.dosage}, taken ${p.frequency} for ${p.duration}`
         ).join('\n')
         : 'No medications prescribed at this time.'

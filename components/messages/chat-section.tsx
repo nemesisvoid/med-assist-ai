@@ -62,7 +62,6 @@ const ChatSection = ({ selectedConversationId, selectedConversation, userId, use
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const scrollContainerRef = useRef<HTMLDivElement>(null);
-    const groupRefs = useRef<Map<string, HTMLDivElement>>(new Map());
     const [visibleGroupIndex, setVisibleGroupIndex] = useState(0);
     const [pendingFile, setPendingFile] = useState<File | null>(null);
     const [isUploading, setIsUploading] = useState(false);
@@ -109,11 +108,13 @@ const ChatSection = ({ selectedConversationId, selectedConversation, userId, use
     }, [messages, isTyping]);
 
     // ── Reset input when conversation switches ──────────────────────────────────
-    useEffect(() => {
+    const [inputConversationId, setInputConversationId] = useState(selectedConversationId);
+    if (selectedConversationId !== inputConversationId) {
+        setInputConversationId(selectedConversationId);
         setInput('');
         setLocalTyping(false);
         setPendingFile(null);
-    }, [selectedConversationId]);
+    }
 
     // ── Local preview for a selected image (released when it changes) ────────────
     const previewUrl = useMemo(
@@ -236,9 +237,8 @@ const ChatSection = ({ selectedConversationId, selectedConversation, userId, use
         if (!container || messageGroups.length <= 1) return;
         const scrollTop = container.scrollTop;
         let bestIdx = 0;
-        groupRefs.current.forEach((el, key) => {
-            const idx = messageGroups.findIndex(g => (g.appointmentId ?? 'legacy') === key);
-            if (idx !== -1 && el.offsetTop <= scrollTop + 64) bestIdx = idx;
+        container.querySelectorAll<HTMLElement>('[data-group-index]').forEach(el => {
+            if (el.offsetTop <= scrollTop + 64) bestIdx = Number(el.dataset.groupIndex);
         });
         setVisibleGroupIndex(bestIdx);
     }, [messageGroups]);
@@ -420,10 +420,7 @@ const ChatSection = ({ selectedConversationId, selectedConversation, userId, use
                             messageGroups.map((group, gi) => (
                                 <div
                                     key={group.appointmentId ?? `legacy-${gi}`}
-                                    ref={el => {
-                                        if (el) groupRefs.current.set(group.appointmentId ?? 'legacy', el);
-                                        else groupRefs.current.delete(group.appointmentId ?? 'legacy');
-                                    }}
+                                    data-group-index={gi}
                                     className='space-y-3'
                                 >
                                     {/* Appointment separator — only shown when there are multiple groups */}

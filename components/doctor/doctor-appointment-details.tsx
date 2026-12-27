@@ -66,10 +66,30 @@ import DoctorPlanning from './doctor-planning';
 // Validators
 import { clinicalNotesSchema, ClinicalNotesFormValues } from '@/schema/validators';
 
+type DoctorAppointment = NonNullable<Awaited<ReturnType<typeof getDoctorAppointmentById>>>;
+
 type DoctorAppointmentDetailsProps = {
-  appointment: NonNullable<Awaited<ReturnType<typeof getDoctorAppointmentById>>>;
+  appointment: DoctorAppointment;
   doctorUser: { id: string; name: string; email: string };
 };
+
+/** Form values for an appointment's saved notes, prescriptions and follow-up. */
+const toFormValues = ({ clinicalNote, followUp, requiresFollowUp }: DoctorAppointment): ClinicalNotesFormValues => ({
+  subjective: clinicalNote?.subjective || '',
+  objective: clinicalNote?.objective || '',
+  assessment: clinicalNote?.assessment || '',
+  plan: clinicalNote?.plan || '',
+  diagnosis: clinicalNote?.diagnosis || '',
+  treatmentPlan: clinicalNote?.treatmentPlan || '',
+  patientSummaryNote: clinicalNote?.patientSummaryNote || '',
+  prescriptions: clinicalNote?.prescriptions || [],
+  requiresFollowUp,
+  // Saved as midnight UTC, so read the date back in UTC to avoid shifting a day
+  followUpDate: followUp ? new Date(followUp.recommendedDate).toISOString().split('T')[0] : '',
+  followUpTime: followUp?.recommendedTime || '',
+  followUpReason: followUp?.reason || '',
+  followUpNotes: followUp?.additionalNotes || '',
+});
 
 export default function DoctorAppointmentDetails({ appointment: initialAppointment, doctorUser }: DoctorAppointmentDetailsProps) {
   const [appointment, setAppointment] = useState(initialAppointment);
@@ -78,28 +98,12 @@ export default function DoctorAppointmentDetails({ appointment: initialAppointme
   const [isPending, startTransition] = useTransition();
   const [showCompleteDialog, setShowCompleteDialog] = useState(false);
 
-  const clinicalNote = appointment.clinicalNote as any;
-  const followUp = (appointment as any).followUp;
   const isCompleted = appointment.status === 'COMPLETED';
 
   // ── Single form instance ──────────────────────────────────────────────────
   const form = useForm<ClinicalNotesFormValues>({
     resolver: zodResolver(clinicalNotesSchema),
-    defaultValues: {
-      subjective: clinicalNote?.subjective || '',
-      objective: clinicalNote?.objective || '',
-      assessment: clinicalNote?.assessment || '',
-      plan: clinicalNote?.plan || '',
-      diagnosis: clinicalNote?.diagnosis || '',
-      treatmentPlan: clinicalNote?.treatmentPlan || '',
-      patientSummaryNote: clinicalNote?.patientSummaryNote || '',
-      prescriptions: clinicalNote?.prescriptions || [],
-      requiresFollowUp: appointment.requiresFollowUp || false,
-      followUpDate: followUp?.recommendedDate ? new Date(followUp.recommendedDate).toISOString().split('T')[0] : '',
-      followUpTime: followUp?.recommendedDate ? new Date(followUp.recommendedDate).toTimeString().slice(0, 5) : '',
-      followUpReason: followUp?.reason || '',
-      followUpNotes: followUp?.additionalNotes || '',
-    },
+    defaultValues: toFormValues(appointment),
   });
 
   // ── Helpers ───────────────────────────────────────────────────────────────
@@ -121,25 +125,7 @@ export default function DoctorAppointmentDetails({ appointment: initialAppointme
         toast.success('Clinical notes saved successfully');
         const fresh = await refreshAppointmentState();
         // Re-sync form so prescriptions (and other server data) stay populated
-        if (fresh) {
-          const freshNote = (fresh.clinicalNote as any);
-          const freshFollowUp = (fresh as any).followUp;
-          form.reset({
-            subjective: freshNote?.subjective || '',
-            objective: freshNote?.objective || '',
-            assessment: freshNote?.assessment || '',
-            plan: freshNote?.plan || '',
-            diagnosis: freshNote?.diagnosis || '',
-            treatmentPlan: freshNote?.treatmentPlan || '',
-            patientSummaryNote: freshNote?.patientSummaryNote || '',
-            prescriptions: freshNote?.prescriptions || [],
-            requiresFollowUp: fresh.requiresFollowUp || false,
-            followUpDate: freshFollowUp?.recommendedDate ? new Date(freshFollowUp.recommendedDate).toISOString().split('T')[0] : '',
-            followUpTime: freshFollowUp?.recommendedDate ? new Date(freshFollowUp.recommendedDate).toTimeString().slice(0, 5) : '',
-            followUpReason: freshFollowUp?.reason || '',
-            followUpNotes: freshFollowUp?.additionalNotes || '',
-          });
-        }
+        if (fresh) form.reset(toFormValues(fresh));
       } else {
         toast.error(res.message || 'Failed to save clinical notes');
       }
@@ -177,7 +163,12 @@ export default function DoctorAppointmentDetails({ appointment: initialAppointme
       const res = await applySoapDraftAction(appointment.id);
       if (res.success) {
         toast.success('AI Draft applied to SOAP notes!');
-        await refreshAppointmentState();
+        const fresh = await refreshAppointmentState();
+        // Show the applied draft in the form, keeping any other unsaved edits
+        if (fresh) {
+          const applied = toFormValues(fresh);
+          (['subjective', 'objective', 'assessment', 'plan'] as const).forEach(name => form.setValue(name, applied[name]));
+        }
         setActiveTab('soap');
       } else {
         toast.error(res.message || 'Failed to apply AI draft');

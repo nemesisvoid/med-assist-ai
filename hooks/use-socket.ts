@@ -8,8 +8,8 @@
  *     = useSocket({ userId, conversationId, receiverId, initialMessages });
  */
 
-import { useEffect, useRef, useState, useCallback } from 'react';
-import { getSocket } from '@/lib/socket-client';
+import { useEffect, useRef, useState, useCallback, useSyncExternalStore } from 'react';
+import { getSocket, isSocketConnected } from '@/lib/socket-client';
 import type { AttachmentInfo } from '@/lib/attachments';
 import { deleteMessage as deleteMessageAction } from '@/actions/message.action';
 
@@ -72,7 +72,6 @@ export function useSocket({
   initialMessages = [],
 }: UseSocketOptions): UseSocketReturn {
   const [messages, setMessages] = useState<SocketMessage[]>(initialMessages);
-  const [isConnected, setIsConnected] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
   const [partnerOnline, setPartnerOnline] = useState(false);
 
@@ -80,13 +79,30 @@ export function useSocket({
   const conversationRef = useRef<string | null>(conversationId);
   const typingClearRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // ── Connection state ─────────────────────────────────────────────────────────
+  const subscribeToConnection = useCallback(
+    (onChange: () => void) => {
+      if (!userId) return () => {};
+      const socket = getSocket(userId);
+      socket.on('connect', onChange);
+      socket.on('disconnect', onChange);
+      return () => {
+        socket.off('connect', onChange);
+        socket.off('disconnect', onChange);
+      };
+    },
+    [userId],
+  );
+  const isConnected = useSyncExternalStore(
+    subscribeToConnection,
+    () => isSocketConnected(userId),
+    () => false,
+  );
+
   // ── Core socket event listeners ──────────────────────────────────────────────
   useEffect(() => {
     if (!userId) return;
     const socket = getSocket(userId);
-
-    const onConnect = () => setIsConnected(true);
-    const onDisconnect = () => setIsConnected(false);
 
     /** Append new message — replaces optimistic counterpart or deduplicates by id */
     const onNewMessage = (msg: SocketMessage) => {
@@ -139,19 +155,12 @@ export function useSocket({
       setMessages(prev => prev.map(m => (m.id === messageId ? asDeleted(m) : m)));
     };
 
-    socket.on('connect', onConnect);
-    socket.on('disconnect', onDisconnect);
     socket.on('new_message', onNewMessage);
     socket.on('message_deleted', onMessageDeleted);
     socket.on('typing', onTyping);
     socket.on('user_status', onUserStatus);
 
-    // Sync immediate connection state
-    if (socket.connected) setIsConnected(true);
-
     return () => {
-      socket.off('connect', onConnect);
-      socket.off('disconnect', onDisconnect);
       socket.off('new_message', onNewMessage);
       socket.off('message_deleted', onMessageDeleted);
       socket.off('typing', onTyping);

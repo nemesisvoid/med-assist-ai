@@ -77,7 +77,6 @@ export default function StartConversationDialog({
   onConversationCreated,
 }: StartConversationDialogProps) {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
-  const [filtered, setFiltered] = useState<Appointment[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const router = useRouter();
@@ -85,39 +84,37 @@ export default function StartConversationDialog({
   const [hasPendingIntake, setHasPendingIntake] = useState(false);
   const [, startTransition] = useTransition();
 
+  // Clear the last search and show the loading state each time the dialog opens
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setIsFetching(true);
+      setSearchQuery('');
+    }
+  }
+
   // Fetch on open
   useEffect(() => {
     if (!open) return;
-    setIsFetching(true);
-    setSearchQuery('');
     getAppointmentsForConversation()
       .then(res => {
-        console.log(res)
-        const appts = (res.data ?? []) as Appointment[];
-        setAppointments(appts);
-        setFiltered(appts);
+        setAppointments((res.data ?? []) as Appointment[]);
         setHasPendingIntake(res.hasPendingIntake ?? false);
       })
       .catch(() => toast.error('Failed to load appointments'))
       .finally(() => setIsFetching(false));
   }, [open, userId, userRole]);
 
-  // Filter on search
-  useEffect(() => {
-    if (!searchQuery.trim()) {
-      setFiltered(appointments);
-    } else {
-      const q = searchQuery.toLowerCase();
-      setFiltered(
-        appointments.filter(
-          a =>
-            a.partner?.name.toLowerCase().includes(q) ||
-            a.appointmentType.toLowerCase().includes(q) ||
-            a.appointmentReason.toLowerCase().includes(q),
-        ),
-      );
-    }
-  }, [searchQuery, appointments]);
+  const query = searchQuery.trim() ? searchQuery.toLowerCase() : '';
+  const filtered = query
+    ? appointments.filter(
+        a =>
+          a.partner?.name.toLowerCase().includes(query) ||
+          a.appointmentType.toLowerCase().includes(query) ||
+          a.appointmentReason.toLowerCase().includes(query),
+      )
+    : appointments;
 
   const handleStart = (appt: Appointment) => {
     if (!appt.partner) return;

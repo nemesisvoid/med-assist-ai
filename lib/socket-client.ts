@@ -83,6 +83,11 @@ export function getSocket(userId: string): Socket {
   return socket;
 }
 
+/** Whether this user's socket is connected right now. Never creates a socket, so it is safe during render. */
+export function isSocketConnected(userId: string): boolean {
+  return connectedUserId === userId && !!socket?.connected;
+}
+
 /** Explicitly disconnect and clear the singleton (call on logout). */
 export function disconnectSocket(): void {
   if (authRetryTimer) clearTimeout(authRetryTimer);

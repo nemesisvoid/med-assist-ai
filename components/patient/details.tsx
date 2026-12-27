@@ -41,6 +41,7 @@ const Details = ({ form }: DetailsProps) => {
                 placeholder='Briefly describe what you are experiencing...'
                 className='bg-white border-[var(--color-border-subtle)] resize-none h-32 focus:ring-[var(--color-shadow-brand)] focus:border-[var(--color-accent-primary)]'
                 {...field}
+                value={field.value ?? ''}
               />
             )}
           />

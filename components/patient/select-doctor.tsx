@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import * as z from 'zod';
 
-import { Controller, UseFormReturn } from 'react-hook-form';
+import { Controller, type ControllerRenderProps, UseFormReturn } from 'react-hook-form';
 import { Search, Sparkles, AlertCircle } from 'lucide-react';
 import { cn, formatDoctorName } from '@/lib/utils';
 import { ANY_AVAILABLE_CLINICIAN } from '@/constants/booking';
@@ -49,7 +49,7 @@ const SelectDoctor = ({ form, userId, onConflict }: SelectDoctorProps) => {
   const [conflictDoctorId, setConflictDoctorId] = useState<string | null>(null);
   const [providerType, setProviderType] = useState<ProviderType | 'ALL'>('ALL');
 
-  const handleDoctorSelect = async (field: any, doctorId: string) => {
+  const handleDoctorSelect = async (field: ControllerRenderProps<z.infer<typeof AppointmentFormSchema>, 'doctor'>, doctorId: string) => {
     field.onChange(doctorId);
     const { hasActive } = await checkActiveAppointment(doctorId);
     setConflictDoctorId(hasActive ? doctorId : null);

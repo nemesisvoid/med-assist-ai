@@ -57,7 +57,7 @@ export default function AppointmentsChartWidget({ doctorId }: { doctorId: string
           </p>
         </div>
         
-        <Select value={timeRange} onValueChange={(val: TimeRange) => setTimeRange(val)}>
+        <Select value={timeRange} onValueChange={val => val && setTimeRange(val)}>
           <SelectTrigger className="w-[160px] bg-slate-50 border-slate-200 focus:ring-0">
             <SelectValue placeholder="Select timeframe" />
           </SelectTrigger>
