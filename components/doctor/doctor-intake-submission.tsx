@@ -45,7 +45,7 @@ export default function DoctorIntakeSubmission({ appointment, handleRequestIntak
                     <div className="md:col-span-2 space-y-1">
                         <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Chief Complaint</span>
                         <p className="text-sm font-semibold text-slate-800 leading-snug">
-                            "{appointment.intakeForm.chiefComplaint}"
+                            &quot;{appointment.intakeForm.chiefComplaint}&quot;
                         </p>
                     </div>
 
@@ -103,7 +103,7 @@ export default function DoctorIntakeSubmission({ appointment, handleRequestIntak
                     <div className="border-t border-slate-100 pt-3 space-y-1">
                         <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Patient Comments / Notes</span>
                         <p className="text-xs text-slate-500 italic leading-relaxed">
-                            "{appointment.intakeForm.additionalNotes}"
+                            &quot;{appointment.intakeForm.additionalNotes}&quot;
                         </p>
                     </div>
                 )}

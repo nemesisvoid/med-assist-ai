@@ -326,8 +326,6 @@ The app targets **Vercel + Neon**:
 ## Known limitations & roadmap
 
 - **No automated tests yet.** Next up: unit tests for the server actions and Playwright end-to-end tests for auth, booking, messaging and admin flows, run in CI.
-- **TypeScript strictness.** `next.config.ts` sets `typescript.ignoreBuildErrors`. A few type errors remain in older doctor and patient components.
-- **Server action hardening.** Some doctor actions take a `doctorId` argument from the client. They should derive the user from the session instead.
 - **Rate limiting** uses Better Auth's in-memory store, which only works on a single instance. Use Redis or database storage when scaling horizontally.
 - **Audit log hardening**: write-once storage or a revoked `UPDATE`/`DELETE` grant, a retention policy, and alerting on unusual record access.
 - **Planned**: profile and password settings for signed-in users, MFA for clinicians and admins, and bulk actions in the admin console.

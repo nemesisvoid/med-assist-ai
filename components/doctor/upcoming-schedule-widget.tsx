@@ -4,10 +4,11 @@ import { useRef } from 'react';
 import FullCalendar from '@fullcalendar/react';
 import listPlugin from '@fullcalendar/list';
 import { useRouter } from 'next/navigation';
+import type { CalendarAppointment } from './appointment-calendar';
 import { CalendarIcon } from 'lucide-react';
 
 interface UpcomingScheduleWidgetProps {
-  appointments: any[];
+  appointments: CalendarAppointment[];
 }
 
 export default function UpcomingScheduleWidget({ appointments }: UpcomingScheduleWidgetProps) {

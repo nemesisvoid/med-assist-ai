@@ -26,7 +26,7 @@ export const clinicalNotesSchema = z.object({
     prescriptions: z.array(prescriptionSchema).optional(),
 
     // Follow-up planning
-    requiresFollowUp: z.boolean().default(false),
+    requiresFollowUp: z.boolean(),
     followUpDate: z.string().optional(),
     followUpTime: z.string().optional(),
     followUpReason: z.string(),

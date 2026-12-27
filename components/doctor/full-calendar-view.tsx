@@ -6,9 +6,10 @@ import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import interactionPlugin from '@fullcalendar/interaction';
 import { useRouter } from 'next/navigation';
+import type { CalendarAppointment } from './appointment-calendar';
 
 interface FullCalendarViewProps {
-  appointments: any[];
+  appointments: CalendarAppointment[];
 }
 
 export default function FullCalendarView({ appointments }: FullCalendarViewProps) {

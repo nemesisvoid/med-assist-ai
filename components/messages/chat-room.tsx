@@ -88,7 +88,7 @@ const ChatRoom = ({ data, userId, userRole, emergencyNumber = null }: ChatRoomPr
 
             <ChatSection
                 selectedConversationId={selectedConversationId}
-                selectedConversation={selectedConversation as any}
+                selectedConversation={selectedConversation}
                 userId={userId}
                 userRole={userRole}
                 emergencyNumber={emergencyNumber}

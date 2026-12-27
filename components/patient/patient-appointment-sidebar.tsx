@@ -263,7 +263,7 @@ export default function PatientAppointmentSidebar({ appointment, clinic, isCompl
           <ShieldCheck className='size-3.5 shrink-0' />
           MedAssist AI Health Notice
         </div>
-        Information shown here is for reference only. Always follow your doctor's direct instructions. If you have urgent symptoms, please contact emergency services.
+        Information shown here is for reference only. Always follow your doctor&apos;s direct instructions. If you have urgent symptoms, please contact emergency services.
       </div>
     </div>
   );

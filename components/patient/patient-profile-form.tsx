@@ -13,6 +13,9 @@ import { createPatientProfile } from '@/actions/patient.action';
 import { toast } from 'sonner';
 import { generateMedicalRecordNumber } from '@/lib/utils';
 
+type PatientProfileFormInput = z.input<typeof PatientProfileFormSchema>;
+type PatientProfileFormOutput = z.output<typeof PatientProfileFormSchema>;
+
 const PatientProfileForm = ({ userId }: { userId: string }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -22,10 +25,9 @@ const PatientProfileForm = ({ userId }: { userId: string }) => {
     control,
     formState: { errors },
     reset,
-  } = useForm<z.infer<typeof PatientProfileFormSchema>>({
+  } = useForm<PatientProfileFormInput, unknown, PatientProfileFormOutput>({
     resolver: zodResolver(PatientProfileFormSchema),
     defaultValues: {
-      // dateOfBirth: '',
       gender: undefined,
       genotype: '',
       bloodGroup: '',
@@ -37,7 +39,7 @@ const PatientProfileForm = ({ userId }: { userId: string }) => {
     },
   });
 
-  const onSubmit = (data: z.infer<typeof PatientProfileFormSchema>) => {
+  const onSubmit = (data: PatientProfileFormOutput) => {
     startTransition(async () => {
       try {
         const res = await createPatientProfile(data);
@@ -94,10 +96,11 @@ const PatientProfileForm = ({ userId }: { userId: string }) => {
                     type='date'
                     id={field.name}
                     {...field}
-                    value={field.value ?? ''}
+                    // The picker gives a string; the schema turns it into a Date on submit
+                    value={typeof field.value === 'string' ? field.value : ''}
                     className={`w-full px-3 py-2 bg-white border rounded-lg text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all ${errors.dateOfBirth ? 'border-red-500' : 'border-slate-200'}`}
                   />
-                  <FieldError />
+                  <FieldError errors={[errors.dateOfBirth]} />
                 </Field>
               )}
             />

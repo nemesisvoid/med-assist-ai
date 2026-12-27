@@ -12,7 +12,7 @@ const DoctorMessagesPage = async () => {
     const { data: conversations } = await getDoctorMessages();
     const clinic = await getClinicSettings();
 
-    const data = conversations?.map((c: any) => ({
+    const data = conversations?.map(c => ({
         id: c.id,
         partnerId: c.patientId,
         name: c.patient.name,
@@ -21,7 +21,7 @@ const DoctorMessagesPage = async () => {
         // For sidebar display
         appointmentType: c.activeAppointment?.appointmentType,
         appointmentStatus: c.activeAppointment?.status,
-        unread: c.messages.filter((m: any) => !m.isRead && m.senderId !== loggedInUser.user.id).length,
+        unread: c.messages.filter(m => !m.isRead && m.senderId !== loggedInUser.user.id).length,
         lastMessage: c.messages[c.messages.length - 1]?.deletedAt ? 'Message deleted' : c.messages[c.messages.length - 1]?.content || (c.messages[c.messages.length - 1]?.attachments?.length ? 'Sent an attachment' : undefined),
         // Active appointment for the chat section banner & lock logic
         activeAppointment: c.activeAppointment ? {
@@ -31,7 +31,7 @@ const DoctorMessagesPage = async () => {
             scheduledAt: c.activeAppointment.scheduledAt.toISOString(),
         } : null,
         chatLocksAt: c.chatLocksAt ? new Date(c.chatLocksAt).toISOString() : null,
-        messages: c.messages.map((m: any) => ({
+        messages: c.messages.map(m => ({
             id: m.id,
             conversationId: c.id,
             appointmentId: m.appointmentId ?? null,
@@ -39,9 +39,7 @@ const DoctorMessagesPage = async () => {
                 id: m.appointment.id,
                 status: m.appointment.status,
                 appointmentType: m.appointment.appointmentType,
-                scheduledAt: m.appointment.scheduledAt instanceof Date
-                    ? m.appointment.scheduledAt.toISOString()
-                    : m.appointment.scheduledAt,
+                scheduledAt: m.appointment.scheduledAt.toISOString(),
             } : null,
             senderId: m.senderId,
             receiverId: m.receiverId,
