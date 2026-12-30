@@ -3,7 +3,7 @@
 import VisitModeBadge from '@/components/shared/visit-mode-badge';
 import type { VisitMode } from '@/generated/prisma/enums';
 import Link from 'next/link';
-import { format, formatDistanceToNow, isFuture, isPast } from 'date-fns';
+import { formatDistanceToNow, isFuture } from 'date-fns';
 import {
   CalendarDays,
   Clock,
@@ -26,6 +26,8 @@ export type PatientAppointmentCardProps = {
   doctor?: string | null;
   scheduledAt: Date;
   scheduledTime: string | null;
+  /** The exact start. Without it, only the day is known, and a visit later today looks past. */
+  startsAt?: Date;
   appointmentType: string;
   appointmentReason: string;
   intakeFormId?: string | null;
@@ -100,6 +102,7 @@ const PatientAppointmentCard = ({
   doctor,
   scheduledAt,
   scheduledTime,
+  startsAt = scheduledAt,
   appointmentType,
   appointmentReason,
   intakeFormId,
@@ -109,27 +112,27 @@ const PatientAppointmentCard = ({
   const hasIntake = !!intakeFormId;
   // The doctor asked for an update: the appointment is back to PENDING_INTAKE although an intake exists.
   const updateRequested = hasIntake && (status ?? '').toUpperCase() === 'PENDING_INTAKE';
-  const upcoming = isFuture(scheduledAt);
-  const past = isPast(scheduledAt);
+  const upcoming = isFuture(startsAt);
   const isCompleted = (status ?? '').toUpperCase() === 'COMPLETED';
   const isCancelled = (status ?? '').toUpperCase() === 'CANCELLED';
   const isDimmed = isCompleted || isCancelled;
 
   const statusConfig = getStatusConfig(status, upcoming);
 
-  const formattedDate = (() => {
-    try {
-      return format(new Date(scheduledAt), 'EEE, MMM d, yyyy');
-    } catch {
-      return new Date(scheduledAt).toDateString();
-    }
-  })();
+  // Stored as midnight UTC of the chosen day, so reading it in UTC shows the same day in every timezone.
+  const formattedDate = new Intl.DateTimeFormat('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(scheduledAt));
 
   const relativeTime = (() => {
     try {
       return upcoming
-        ? `in ${formatDistanceToNow(scheduledAt)}`
-        : `${formatDistanceToNow(scheduledAt)} ago`;
+        ? `in ${formatDistanceToNow(startsAt)}`
+        : `${formatDistanceToNow(startsAt)} ago`;
     } catch {
       return '';
     }

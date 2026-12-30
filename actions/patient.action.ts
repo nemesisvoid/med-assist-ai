@@ -358,16 +358,15 @@ export const patientStats = async () => {
   const session = await getSessionWithRole('PATIENT');
   const patientId = session?.user.id ?? '';
 
-  const [upcoming, unreadNotifications, completedAppointments, pendingIntakeForms, unreadMessages, totalPrescriptions] = session
+  const [unreadNotifications, completedAppointments, pendingIntakeForms, unreadMessages, totalPrescriptions] = session
     ? await Promise.all([
-        prisma.appointment.count({ where: { patientId, scheduledAt: { gte: new Date() } } }),
         prisma.notification.count({ where: { userId: patientId, isRead: false } }),
         prisma.appointment.count({ where: { patientId, status: 'COMPLETED' } }),
         prisma.appointment.count({ where: { patientId, status: 'PENDING_INTAKE' } }),
         prisma.message.count({ where: { receiverId: patientId, isRead: false } }),
         prisma.prescription.count({ where: { clinicalNote: { appointment: { patientId } } } }),
       ])
-    : [0, 0, 0, 0, 0, 0];
+    : [0, 0, 0, 0, 0];
 
-  return { upcoming, unreadNotifications, completedAppointments, pendingIntakeForms, unreadMessages, totalPrescriptions };
+  return { unreadNotifications, completedAppointments, pendingIntakeForms, unreadMessages, totalPrescriptions };
 };

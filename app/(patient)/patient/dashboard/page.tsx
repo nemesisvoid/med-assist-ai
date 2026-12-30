@@ -10,6 +10,9 @@ import PatientOnboarding from '@/components/patient/patient-onboarding';
 import PatientAppointmentCard from '@/components/patient/patient-appointment-card';
 
 import { getLoggedInUser } from '@/lib/get-user';
+import { isClosedStatus } from '@/lib/authz';
+import { getClinicSettings } from '@/lib/clinic';
+import { describeVisitTime, visitStartsAt } from '@/lib/clinic-hours';
 import { cn } from '@/lib/utils';
 import {
   ArrowRightIcon,
@@ -30,19 +33,25 @@ const PatientDashboardPage = async () => {
   const appointments = await getPatientAppointments();
   const stats = await patientStats();
   const notifications = await getUserNotifications();
+  const { timezone } = await getClinicSettings();
 
   const recentNotifications = notifications.slice(0, 4);
 
-  // Find single next upcoming appointment
+  // Open visits that haven't started yet, soonest first
   const upcomingItems = appointments
-    .filter(item => isFuture(item.scheduledAt))
-    .sort((a, b) => compareAsc(a.scheduledAt, b.scheduledAt));
+    .filter(item => !isClosedStatus(item.status))
+    .map(item => ({ ...item, startsAt: visitStartsAt(item, timezone) }))
+    .filter(item => isFuture(item.startsAt))
+    .sort((a, b) => compareAsc(a.startsAt, b.startsAt));
 
   const nextAppointment = upcomingItems[0] ?? null;
 
   return (
     <div>
-      <DashboardCard username={session.user.name} />
+      <DashboardCard
+        username={session.user.name}
+        nextVisit={nextAppointment ? describeVisitTime(nextAppointment, timezone) : undefined}
+      />
 
       {!isPatientProfile ? (
         <PatientOnboarding userId={session.user.id} />
@@ -51,7 +60,7 @@ const PatientDashboardPage = async () => {
           {/* Stats */}
           <div className='grid grid-cols-1 md:grid-cols-4 gap-5 my-10'>
             <DashboardStatCard
-              stat={stats.upcoming.toString()}
+              stat={upcomingItems.length.toString()}
               desc='Upcoming'
               bgColor='bg-blue-100'
               color='text-blue-700'
@@ -106,6 +115,7 @@ const PatientDashboardPage = async () => {
                     doctor={nextAppointment.doctor?.name ?? null}
                     scheduledAt={nextAppointment.scheduledAt}
                     scheduledTime={nextAppointment.scheduledTime}
+                    startsAt={nextAppointment.startsAt}
                     appointmentType={nextAppointment.appointmentType}
                     appointmentReason={nextAppointment.appointmentReason}
                     intakeFormId={nextAppointment.intakeForm?.id ?? null}
