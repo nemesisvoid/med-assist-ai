@@ -16,6 +16,7 @@ import { createNotification } from '@/lib/notifications';
 import { AIServiceError, generateJson, logAIError, toAIServiceError } from '@/lib/ai';
 import { isTherapySession, THERAPY_TRIAGE_GUIDANCE, VIDEO_VISIT_TRIAGE_GUIDANCE } from '@/lib/ai-prompts';
 import { isHighRiskVideoVisit } from '@/lib/visit-mode';
+import { consumeDemoAiRequest } from '@/lib/demo/ai-limit';
 
 const TriageSchema = z.object({
   riskLevel: z.enum(['LOW', 'MEDIUM', 'HIGH']),
@@ -95,6 +96,7 @@ Return ONLY a valid JSON object matching this exact format schema without markdo
 
   let parsed: z.infer<typeof TriageSchema>;
   try {
+    if (appointment.patient.isDemo) await consumeDemoAiRequest(appointment.patientId);
     parsed = await generateJson(prompt, TriageSchema);
   } catch (error) {
     const aiError = toAIServiceError(error);

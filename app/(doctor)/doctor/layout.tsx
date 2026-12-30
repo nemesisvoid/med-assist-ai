@@ -1,6 +1,8 @@
 import { getUserNotifications } from '@/actions/patient.action';
 import DoctorSidebar from '@/components/doctor/doctor-sidebar';
 import Header from '@/components/header';
+import DemoBanner from '@/components/demo/demo-banner';
+import { isDemoUser } from '@/lib/demo/config';
 
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { getLoggedInUser } from '@/lib/get-user';
@@ -22,6 +24,7 @@ const DoctorLayout = async ({ children }: { children: React.ReactNode }) => {
     <SidebarProvider>
       <DoctorSidebar unread={unread} />
       <main className='overflow-x-hidden bg-bg-surface w-full h-full'>
+        {isDemoUser(session.user) && <DemoBanner role='DOCTOR' />}
         <Header />
         <IncomingCallListener userId={session.user.id} />
         <div className='min-h-screen mx-10 my-6'>{children}</div>

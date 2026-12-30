@@ -115,6 +115,7 @@ enum AuditAction {
   APPOINTMENT_REASSIGNED
   APPOINTMENT_CANCELLED
   PATIENT_RECORD_VIEWED
+  DEMO_AI_REQUESTED
 }
 
 enum MessageStatus {
@@ -139,6 +140,10 @@ model User {
   banned    Boolean   @default(false)
   banReason String?
   bannedAt  DateTime?
+
+  /// Public demo account (see lib/demo). Demo and real accounts never see each other's data.
+  isDemo Boolean @default(false)
+
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   sessions  Session[]

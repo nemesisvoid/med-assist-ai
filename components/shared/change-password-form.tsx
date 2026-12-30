@@ -15,7 +15,7 @@ type Field = 'currentPassword' | 'newPassword' | 'confirmPassword';
 const EMPTY = { currentPassword: '', newPassword: '', confirmPassword: '' };
 
 /** "Password" card for the profile pages (patients and clinicians). */
-export default function ChangePasswordForm({ email, hasPassword }: { email: string; hasPassword: boolean }) {
+export default function ChangePasswordForm({ email, hasPassword, isDemo = false }: { email: string; hasPassword: boolean; isDemo?: boolean }) {
   const [values, setValues] = useState(EMPTY);
   const [revokeOtherSessions, setRevokeOtherSessions] = useState(true);
   const [show, setShow] = useState(false);
@@ -27,7 +27,9 @@ export default function ChangePasswordForm({ email, hasPassword }: { email: stri
     return (
       <Section title='Password' description='How you sign in.' icon={<KeyRoundIcon className='size-4' />}>
         <p className='rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600'>
-          You sign in with Google, so there’s no password to change here. Manage your password in your Google account.
+          {isDemo
+            ? 'The demo account has no password, so there’s nothing to change here.'
+            : 'You sign in with Google, so there’s no password to change here. Manage your password in your Google account.'}
         </p>
       </Section>
     );

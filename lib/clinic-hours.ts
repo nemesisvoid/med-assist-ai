@@ -129,3 +129,26 @@ export function clinicLocalToUtc(dateKey: string, time24: string, timezone: stri
   if (corrected !== utc) utc = corrected;
   return new Date(utc);
 }
+
+/**
+ * When a visit starts. `scheduledAt` alone is only midnight UTC of the chosen day, so comparing it
+ * with the current time makes a visit later today look past. Without a time, the visit counts until the day ends.
+ */
+export function visitStartsAt(visit: { scheduledAt: Date; scheduledTime: string | null }, timezone: string): Date {
+  const time24 = (visit.scheduledTime && slotTo24h(visit.scheduledTime)) || '23:59';
+  return clinicLocalToUtc(bookingDateKey(visit.scheduledAt), time24, timezone);
+}
+
+/** "today at 3:30 PM", "tomorrow at 9:00 AM" or "on Wednesday, December 30 at 10:00 AM", by the clinic's calendar. */
+export function describeVisitTime(visit: { scheduledAt: Date; scheduledTime: string | null }, timezone: string, now = new Date()): string {
+  const today = new Date(`${todayInTimezone(timezone, now)}T00:00:00.000Z`).getTime();
+  const daysAway = Math.round((new Date(`${bookingDateKey(visit.scheduledAt)}T00:00:00.000Z`).getTime() - today) / 86_400_000);
+  const day =
+    daysAway === 0
+      ? 'today'
+      : daysAway === 1
+        ? 'tomorrow'
+        : `on ${new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }).format(visit.scheduledAt)}`;
+  const time24 = visit.scheduledTime ? slotTo24h(visit.scheduledTime) : null;
+  return time24 ? `${day} at ${formatTime12h(time24)}` : day;
+}

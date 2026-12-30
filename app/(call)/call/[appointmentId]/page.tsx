@@ -6,6 +6,7 @@ import { VideoOffIcon } from 'lucide-react';
 import { getLoggedInUser } from '@/lib/get-user';
 import { getVideoAccess } from '@/lib/video-access';
 import { isVideoConfigured } from '@/lib/video';
+import { isDemoUser } from '@/lib/demo/config';
 import { LOGIN_PATH } from '@/routes';
 import VideoCallRoom from '@/components/video/video-call-room';
 
@@ -27,13 +28,15 @@ const CallPage = async ({ params }: { params: Promise<{ appointmentId: string }>
     role === 'DOCTOR' ? `/doctor/appointment/${appointmentId}` : role === 'PATIENT' ? `/patient/appointment/${appointmentId}` : '/';
 
   const access = role === 'PATIENT' || role === 'DOCTOR' ? await getVideoAccess(appointmentId, session.user.id) : null;
-  const problem = !isVideoConfigured()
-    ? 'Video calls aren’t set up on this server yet.'
-    : !access
-      ? REASONS.not_found
-      : !access.ok
-        ? REASONS[access.reason]
-        : null;
+  const problem = isDemoUser(session.user)
+    ? 'Video calls are turned off in the demo, because its accounts are shared by everyone trying it.'
+    : !isVideoConfigured()
+      ? 'Video calls aren’t set up on this server yet.'
+      : !access
+        ? REASONS.not_found
+        : !access.ok
+          ? REASONS[access.reason]
+          : null;
 
   if (problem || !access?.ok) {
     return (

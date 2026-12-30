@@ -5,6 +5,7 @@ import { IdCardIcon } from 'lucide-react';
 import { getLoggedInUser } from '@/lib/get-user';
 import { prisma } from '@/lib/prisma';
 import { hasPasswordLogin } from '@/lib/data/account';
+import { isDemoUser } from '@/lib/demo/config';
 import SettingsSection from '@/components/shared/settings-section';
 import ChangePasswordForm from '@/components/shared/change-password-form';
 import PatientHealthProfileForm from '@/components/patient/patient-health-profile-form';
@@ -80,7 +81,7 @@ const PatientProfilePage = async () => {
         </div>
       )}
 
-      <ChangePasswordForm email={user.email} hasPassword={hasPassword} />
+      <ChangePasswordForm email={user.email} hasPassword={hasPassword} isDemo={isDemoUser(user)} />
     </div>
   );
 };

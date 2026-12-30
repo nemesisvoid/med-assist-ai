@@ -11,6 +11,7 @@ import { Field, FieldError, FieldLabel } from './ui/field';
 import { AuthSchema, type AuthFormData } from '@/validations/validation';
 import { authClient, getAuthErrorMessage } from '@/lib/auth.client';
 import { AUTH_CALLBACK_PATH, resolvePostLoginPath } from '@/routes';
+import DemoRoleButtons from './demo/demo-role-buttons';
 import { AuthInput, AuthSubmitButton, FormAlert, PasswordInput, PasswordStrength, authLabelClass } from './auth/auth-ui';
 
 type Mode = 'login' | 'create';
@@ -20,6 +21,8 @@ type AuthFormProps = {
   /** Path the user originally requested (validated against their role before use). */
   next?: string;
   googleEnabled?: boolean;
+  /** Offers the public demo accounts. */
+  demoEnabled?: boolean;
   initialError?: string;
   initialNotice?: string;
 };
@@ -28,13 +31,14 @@ const RESEND_COOLDOWN_SECONDS = 60;
 
 const callbackWithNext = (next?: string) => (next ? `${AUTH_CALLBACK_PATH}?next=${encodeURIComponent(next)}` : AUTH_CALLBACK_PATH);
 
-const AuthForm = ({ initialMode = 'login', next, googleEnabled = false, initialError, initialNotice }: AuthFormProps) => {
+const AuthForm = ({ initialMode = 'login', next, googleEnabled = false, demoEnabled = false, initialError, initialNotice }: AuthFormProps) => {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>(initialMode);
   const [isPending, startTransition] = useTransition();
   const [isGooglePending, setIsGooglePending] = useState(false);
   const [formError, setFormError] = useState<string | undefined>(initialError);
   const [notice, setNotice] = useState<string | undefined>(initialNotice);
+  const [demoError, setDemoError] = useState<string | undefined>();
   /** Set once an account is created (or sign-in is blocked) and the user must verify their email. */
   const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
 
@@ -126,6 +130,28 @@ const AuthForm = ({ initialMode = 'login', next, googleEnabled = false, initialE
 
   return (
     <div>
+      {demoEnabled && (
+        <section
+          aria-labelledby='demo-heading'
+          className='mb-7 border-b border-slate-200 pb-7'>
+          <h2
+            id='demo-heading'
+            className='mb-3 text-[15px] font-bold text-slate-900'>
+            Try the demo as
+          </h2>
+          <DemoRoleButtons
+            onError={setDemoError}
+            className='grid grid-cols-3 gap-2'
+            buttonClassName='h-11 gap-2 rounded-lg border border-slate-200 bg-white text-[13.5px] text-slate-800 enabled:hover:border-blue-600 enabled:hover:text-blue-700'
+          />
+          {demoError && (
+            <div className='mt-3'>
+              <FormAlert variant='error'>{demoError}</FormAlert>
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Toggle Switch */}
       <div
         role='tablist'

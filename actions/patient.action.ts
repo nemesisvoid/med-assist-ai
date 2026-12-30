@@ -21,6 +21,7 @@ import { bookingDateKey, todayInTimezone } from '@/lib/clinic-hours';
 import { SlotUnavailableError, assertSlotBookable, toBookingDate } from '@/lib/scheduling';
 import { authFailure, getSessionWithRole, requireAppointmentPatient, requireRole } from '@/lib/authz';
 import { recordAudit } from '@/lib/audit';
+import { isDemoUser } from '@/lib/demo/config';
 import { PatientHealthProfileSchema, type PatientHealthProfileInput } from '@/validations/account';
 
 export const getPatientProfile = async () => {
@@ -168,7 +169,7 @@ export const createAppointment = async (formData: z.infer<typeof AppointmentForm
     const doctor = anyAvailable
       ? null
       : await prisma.user.findFirst({
-          where: { id: data.doctor, role: 'DOCTOR', banned: false, accounts: { some: {} } },
+          where: { id: data.doctor, role: 'DOCTOR', banned: false, isDemo: isDemoUser(session.user), accounts: { some: {} } },
           select: { id: true },
         });
     if (!anyAvailable && !doctor) return { success: false, message: 'That clinician is not available. Please choose another.' };
@@ -358,16 +359,15 @@ export const patientStats = async () => {
   const session = await getSessionWithRole('PATIENT');
   const patientId = session?.user.id ?? '';
 
-  const [upcoming, unreadNotifications, completedAppointments, pendingIntakeForms, unreadMessages, totalPrescriptions] = session
+  const [unreadNotifications, completedAppointments, pendingIntakeForms, unreadMessages, totalPrescriptions] = session
     ? await Promise.all([
-        prisma.appointment.count({ where: { patientId, scheduledAt: { gte: new Date() } } }),
         prisma.notification.count({ where: { userId: patientId, isRead: false } }),
         prisma.appointment.count({ where: { patientId, status: 'COMPLETED' } }),
         prisma.appointment.count({ where: { patientId, status: 'PENDING_INTAKE' } }),
         prisma.message.count({ where: { receiverId: patientId, isRead: false } }),
         prisma.prescription.count({ where: { clinicalNote: { appointment: { patientId } } } }),
       ])
-    : [0, 0, 0, 0, 0, 0];
+    : [0, 0, 0, 0, 0];
 
-  return { upcoming, unreadNotifications, completedAppointments, pendingIntakeForms, unreadMessages, totalPrescriptions };
+  return { unreadNotifications, completedAppointments, pendingIntakeForms, unreadMessages, totalPrescriptions };
 };

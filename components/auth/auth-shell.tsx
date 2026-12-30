@@ -17,7 +17,7 @@ const AuthShell = ({ children }: { children: React.ReactNode }) => {
         />
         <div className='mb-4 sm:mb-10 lg:mb-25'>
           <p className='text-xl font-bold text-white sm:text-2xl'>MedAssist AI</p>
-          <p className='text-xs font-medium uppercase text-text-muted'>Patient Portal</p>
+          <p className='text-xs font-medium uppercase text-white/75'>Patient Portal</p>
         </div>
 
         <div>
