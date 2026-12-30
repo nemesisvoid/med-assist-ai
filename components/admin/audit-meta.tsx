@@ -3,6 +3,7 @@ import {
   CalendarXIcon,
   CalendarClockIcon,
   ScrollTextIcon,
+  SparklesIcon,
   EyeIcon,
   VideoIcon,
   Building2Icon,
@@ -52,6 +53,7 @@ export const AUDIT_ACTION_META: Record<AuditAction, { label: string; icon: Lucid
   APPOINTMENT_VISIT_TYPE_CHANGED: { label: 'Visit type changed', icon: ShuffleIcon, tone: 'info' },
   APPOINTMENT_RESCHEDULED: { label: 'Appointment rescheduled', icon: CalendarClockIcon, tone: 'info' },
   CLINICIAN_PROFILE_UPDATED: { label: 'Clinician profile updated', icon: StethoscopeIcon, tone: 'info' },
+  DEMO_AI_REQUESTED: { label: 'AI assistant used', icon: SparklesIcon, tone: 'neutral' },
 };
 
 /**

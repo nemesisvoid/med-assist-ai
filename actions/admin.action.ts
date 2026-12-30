@@ -25,16 +25,27 @@ import { ClinicSettingsSchema, type ClinicSettingsInput } from '@/validations/cl
 import { CLINIC_SETTINGS_ID, getClinicSettings } from '@/lib/clinic';
 import { SlotUnavailableError, assertSlotBookable, getSlotAvailability, toBookingDate } from '@/lib/scheduling';
 import { bookingDateKey } from '@/lib/clinic-hours';
+import { DEMO_BLOCKED_MESSAGE, isDemoUser } from '@/lib/demo/config';
 
 export type ActionResult = { ok: true; message: string } | { ok: false; error: string };
 
 const fail = (error: string): ActionResult => ({ ok: false, error });
 
-/** Wraps an admin mutation: enforces the admin role and converts thrown errors into results. */
-async function adminAction(fn: (adminId: string) => Promise<ActionResult>): Promise<ActionResult> {
+/**
+ * Wraps an admin mutation: enforces the admin role and converts thrown errors into results.
+ *
+ * The public demo admin is refused unless the action opts in with `allowDemo`. Those that
+ * do must only touch records on the admin's own side, by filtering on the `isDemo` passed in.
+ */
+async function adminAction(
+  fn: (adminId: string, isDemo: boolean) => Promise<ActionResult>,
+  { allowDemo = false }: { allowDemo?: boolean } = {},
+): Promise<ActionResult> {
   try {
-    const session = await requireAdmin();
-    return await fn(session.user.id);
+    const { user } = await requireAdmin();
+    const isDemo = isDemoUser(user);
+    if (isDemo && !allowDemo) return fail(DEMO_BLOCKED_MESSAGE);
+    return await fn(user.id, isDemo);
   } catch (error) {
     if (error instanceof AuthorizationError) return fail(error.message);
     if (error instanceof z.ZodError) return fail(error.issues[0]?.message ?? 'Invalid input.');
@@ -47,10 +58,10 @@ const revalidateAdmin = (...paths: string[]) => {
   for (const path of ['/admin/dashboard', '/admin/audit-logs', ...paths]) revalidatePath(path);
 };
 
-/** Admins who can actually sign in: not suspended and invite accepted (an account with a password exists). */
+/** Real admins who can actually sign in: not suspended and invite accepted (an account with a password exists). */
 async function countActiveAdmins(excludeUserId?: string) {
   return prisma.user.count({
-    where: { role: 'ADMIN', banned: false, accounts: { some: {} }, ...(excludeUserId ? { id: { not: excludeUserId } } : {}) },
+    where: { role: 'ADMIN', banned: false, isDemo: false, accounts: { some: {} }, ...(excludeUserId ? { id: { not: excludeUserId } } : {}) },
   });
 }
 
@@ -260,9 +271,9 @@ export async function resendStaffInvite(userId: string) {
 }
 
 export async function updateDoctorAvailability(userId: string, availability: z.input<typeof AvailabilitySchema>) {
-  return adminAction(async adminId => {
+  return adminAction(async (adminId, isDemo) => {
     const status = AvailabilitySchema.parse(availability);
-    const profile = await prisma.doctorProfile.findUnique({ where: { userId }, select: { availabilityStatus: true } });
+    const profile = await prisma.doctorProfile.findUnique({ where: { userId, user: { isDemo } }, select: { availabilityStatus: true } });
     if (!profile) return fail('Doctor profile not found.');
     if (profile.availabilityStatus === status) return { ok: true, message: 'No change.' };
 
@@ -278,18 +289,18 @@ export async function updateDoctorAvailability(userId: string, availability: z.i
 
     revalidateAdmin('/admin/doctors');
     return { ok: true, message: 'Availability updated.' };
-  });
+  }, { allowDemo: true });
 }
 
 // ─── Appointments ──────────────────────────────────────────────────────────────
 
 export async function reassignAppointment(input: z.input<typeof ReassignAppointmentSchema>) {
-  return adminAction(async adminId => {
+  return adminAction(async (adminId, isDemo) => {
     const { appointmentId, doctorId } = ReassignAppointmentSchema.parse(input);
 
     const [appointment, doctor] = await Promise.all([
-      prisma.appointment.findUnique({ where: { id: appointmentId }, select: { status: true, doctorId: true, patientId: true, scheduledAt: true, scheduledTime: true } }),
-      prisma.user.findFirst({ where: { id: doctorId, role: 'DOCTOR', banned: false, accounts: { some: {} } }, select: { id: true, name: true } }),
+      prisma.appointment.findUnique({ where: { id: appointmentId, patient: { isDemo } }, select: { status: true, doctorId: true, patientId: true, scheduledAt: true, scheduledTime: true } }),
+      prisma.user.findFirst({ where: { id: doctorId, role: 'DOCTOR', banned: false, isDemo, accounts: { some: {} } }, select: { id: true, name: true } }),
     ]);
     if (!appointment) return fail('Appointment not found.');
     if (!OPEN_APPOINTMENT_STATUSES.includes(appointment.status)) return fail('Only open appointments can be reassigned.');
@@ -339,13 +350,13 @@ export async function reassignAppointment(input: z.input<typeof ReassignAppointm
 
     revalidateAdmin('/admin/appointments', `/admin/appointments/${appointmentId}`, '/admin/doctors');
     return { ok: true, message: `Assigned to ${doctor.name}.` };
-  });
+  }, { allowDemo: true });
 }
 
 export async function cancelAppointment(input: z.input<typeof CancelAppointmentSchema>) {
-  return adminAction(async adminId => {
+  return adminAction(async (adminId, isDemo) => {
     const { appointmentId, reason } = CancelAppointmentSchema.parse(input);
-    const appointment = await prisma.appointment.findUnique({ where: { id: appointmentId }, select: { status: true, doctorId: true, patientId: true, scheduledAt: true } });
+    const appointment = await prisma.appointment.findUnique({ where: { id: appointmentId, patient: { isDemo } }, select: { status: true, doctorId: true, patientId: true, scheduledAt: true } });
     if (!appointment) return fail('Appointment not found.');
     if (!OPEN_APPOINTMENT_STATUSES.includes(appointment.status)) return fail('Only open appointments can be cancelled.');
 
@@ -373,7 +384,7 @@ export async function cancelAppointment(input: z.input<typeof CancelAppointmentS
 
     revalidateAdmin('/admin/appointments', `/admin/appointments/${appointmentId}`);
     return { ok: true, message: 'Appointment cancelled and both parties notified.' };
-  });
+  }, { allowDemo: true });
 }
 
 // ─── Clinic settings ───────────────────────────────────────────────────────────
@@ -441,9 +452,9 @@ export type ReassignAvailability =
 /** For each assignable clinician, whether they're booked or not working at this appointment's slot. */
 export async function getReassignAvailability(appointmentId: string): Promise<ReassignAvailability> {
   try {
-    await requireAdmin();
+    const isDemo = isDemoUser((await requireAdmin()).user);
     const appointment = await prisma.appointment.findUnique({
-      where: { id: String(appointmentId ?? '') },
+      where: { id: String(appointmentId ?? ''), patient: { isDemo } },
       select: { scheduledAt: true, scheduledTime: true },
     });
     if (!appointment) return { ok: false, error: 'Appointment not found.' };
@@ -451,7 +462,7 @@ export async function getReassignAvailability(appointmentId: string): Promise<Re
 
     const date = toBookingDate(bookingDateKey(appointment.scheduledAt));
     const clinicians = await prisma.user.findMany({
-      where: { role: 'DOCTOR', banned: false, doctorProfile: { isNot: null }, accounts: { some: {} } },
+      where: { role: 'DOCTOR', banned: false, isDemo, doctorProfile: { isNot: null }, accounts: { some: {} } },
       select: { id: true },
     });
     const unavailable: Record<string, 'booked' | 'off'> = {};

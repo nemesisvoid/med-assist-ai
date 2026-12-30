@@ -7,6 +7,7 @@ import { MESSAGE_DELETE_WINDOW_MS, MESSAGING_ALLOWED_STATUSES } from '@/lib/mess
 import { sanitizeFileName, validateAttachment, type AttachmentInfo } from '@/lib/attachments';
 import { createUploadUrl, deleteObjects, getObjectSize, isStorageConfigured } from '@/lib/storage';
 import { recordAudit } from '@/lib/audit';
+import { isDemoUser } from '@/lib/demo/config';
 import { cleanupStaleUploads } from '@/lib/attachment-cleanup';
 import { after } from 'next/server';
 
@@ -256,6 +257,8 @@ async function getWritableConversation(conversationId: string, userId: string) {
 export const createAttachmentUpload = async (input: { conversationId: string; fileName: string; mimeType: string; size: number }) => {
     const session = await getSessionWithRole('PATIENT', 'DOCTOR');
     if (!session) return { success: false as const, message: 'Please sign in to continue.' };
+    // Demo accounts are open to anyone, so they can't be used to host files.
+    if (isDemoUser(session.user)) return { success: false as const, message: 'Sharing files is turned off in the demo.' };
     if (!isStorageConfigured()) return { success: false as const, message: 'File sharing is not set up on this server yet.' };
 
     const invalid = validateAttachment({ type: String(input?.mimeType ?? ''), size: Number(input?.size ?? 0) });

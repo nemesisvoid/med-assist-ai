@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import AuthForm from '@/components/auth-form';
 import AuthShell from '@/components/auth/auth-shell';
 import { isGoogleAuthEnabled } from '@/lib/auth';
+import { isDemoModeEnabled } from '@/lib/demo/config';
 
 export const metadata: Metadata = {
   title: 'Sign in · MedAssist AI',
@@ -26,6 +27,7 @@ const LoginPage = async ({ searchParams }: { searchParams: SearchParams }) => {
         initialMode={mode === 'create' ? 'create' : 'login'}
         next={next}
         googleEnabled={isGoogleAuthEnabled}
+        demoEnabled={isDemoModeEnabled()}
         initialError={error ? (errorMessages[error.toLowerCase()] ?? 'Something went wrong. Please sign in again.') : undefined}
         initialNotice={reset === 'success' ? 'Your password has been updated. Sign in with your new password.' : undefined}
       />

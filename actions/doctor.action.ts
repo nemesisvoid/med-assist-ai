@@ -17,6 +17,8 @@ import { isTherapySession, THERAPY_SOAP_GUIDANCE, THERAPY_SUMMARY_GUIDANCE } fro
 import type { ProviderType } from '@/generated/prisma/enums';
 import { aiFailure, generateJson, generateText } from '@/lib/ai';
 import { runTriage } from '@/lib/triage';
+import { consumeDemoAiRequest } from '@/lib/demo/ai-limit';
+import { isDemoUser } from '@/lib/demo/config';
 import { authFailure, getSessionWithRole, requireAssignedDoctor, requireRole } from '@/lib/authz';
 
 /*
@@ -41,7 +43,7 @@ export const getDoctorById = async (doctorId: string) => {
     const session = await getSessionWithRole();
     if (!session) return null;
     const res = await prisma.doctorProfile.findFirst({
-      where: { userId: doctorId, user: { role: 'DOCTOR' } },
+      where: { userId: doctorId, user: { role: 'DOCTOR', isDemo: isDemoUser(session.user) } },
       select: {
         specialty: true,
         providerType: true,
@@ -69,6 +71,7 @@ export const searchDoctors = async (query: string, providerType?: ProviderType) 
       where: {
         role: 'DOCTOR',
         banned: false,
+        isDemo: isDemoUser(session.user),
         accounts: { some: {} },
         ...(type ? { doctorProfile: { providerType: type } } : {}),
         OR: [
@@ -294,7 +297,7 @@ export const saveClinicalNoteAction = async (appointmentId: string, input: z.inf
 
 export const generateSoapDraftAction = async (appointmentId: string) => {
   try {
-    await requireAssignedDoctor(appointmentId, { requireOpen: true });
+    const { session } = await requireAssignedDoctor(appointmentId, { requireOpen: true });
     const appointment = await prisma.appointment.findUnique({
       where: { id: appointmentId },
       include: {
@@ -351,6 +354,7 @@ Return ONLY a valid JSON object matching this exact format schema without markdo
 }
 `;
 
+    if (isDemoUser(session.user)) await consumeDemoAiRequest(session.user.id);
     const parsed = await generateJson(prompt, SoapDraftSchema);
 
     // Save draft back to appointment
@@ -469,7 +473,7 @@ export const applySoapDraftAction = async (appointmentId: string) => {
 
 export const generatePatientSummaryNotes = async (appointmentId: string, draftData?: Partial<z.infer<typeof clinicalNotesSchema>>) => {
   try {
-    await requireAssignedDoctor(appointmentId, { requireOpen: true });
+    const { session } = await requireAssignedDoctor(appointmentId, { requireOpen: true });
     const appointment = await prisma.appointment.findUnique({
       where: { id: appointmentId },
       include: {
@@ -590,6 +594,7 @@ Important rules:
 - If a field is "Not recorded" or "None", handle it gracefully — do not just repeat "Not recorded", instead say something like "Your doctor has not yet recorded this detail" or simply omit it
 - Output only the final letter text — no preamble, no metadata, no explanations`;
 
+    if (isDemoUser(session.user)) await consumeDemoAiRequest(session.user.id);
     const text = await generateText(prompt);
 
     await prisma.clinicalNote.update({

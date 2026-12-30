@@ -5,6 +5,8 @@ import { nextCookies } from 'better-auth/next-js';
 
 import { prisma } from '@/lib/prisma';
 import { recordAudit } from '@/lib/audit';
+import { demoAccounts } from '@/lib/demo/auth-plugin';
+import { DEMO_SIGN_IN_PATH, isDemoUser } from '@/lib/demo/config';
 import { resetPasswordEmail, sendEmail, staffInviteEmail, verificationEmail } from '@/lib/email';
 
 /** Staff invitations reuse the password-reset flow with this marker on the redirect path. */
@@ -41,6 +43,8 @@ export const auth = betterAuth({
     // A password reset signs the user out everywhere (e.g. a stolen session can't survive it).
     revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }) => {
+      // Demo accounts have made-up addresses and no password to reset.
+      if (isDemoUser(user as { isDemo?: boolean })) return;
       const role = (user as { role?: string }).role ?? 'DOCTOR';
       const content = isStaffInviteUrl(url) ? staffInviteEmail({ name: user.name, url, role }) : resetPasswordEmail({ name: user.name, url });
       await sendEmail({ to: user.email, ...content });
@@ -85,6 +89,8 @@ export const auth = betterAuth({
     customRules: {
       '/sign-in/email': { window: 60, max: 5 },
       '/sign-up/email': { window: 60, max: 3 },
+      // Roomier than password sign-in: visitors switch between roles, and there is no password to guess.
+      [DEMO_SIGN_IN_PATH]: { window: 60, max: 20 },
       '/request-password-reset': { window: 300, max: 3 },
       '/reset-password': { window: 60, max: 5 },
       '/send-verification-email': { window: 300, max: 3 },
@@ -101,6 +107,12 @@ export const auth = betterAuth({
         defaultValue: 'PATIENT',
       },
       banned: {
+        type: 'boolean',
+        required: false,
+        input: false,
+        defaultValue: false,
+      },
+      isDemo: {
         type: 'boolean',
         required: false,
         input: false,
@@ -150,7 +162,8 @@ export const auth = betterAuth({
     },
   },
 
-  plugins: [nextCookies()],
+  // nextCookies must stay last.
+  plugins: [demoAccounts(), nextCookies()],
 });
 
 export type AuthSession = typeof auth.$Infer.Session;

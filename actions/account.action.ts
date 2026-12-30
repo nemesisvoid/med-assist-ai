@@ -14,6 +14,7 @@ import { prisma } from '@/lib/prisma';
 import { recordAudit } from '@/lib/audit';
 import { authFailure, requireRole } from '@/lib/authz';
 import { passwordChangedEmail, sendEmail } from '@/lib/email';
+import { DEMO_BLOCKED_MESSAGE, isDemoUser } from '@/lib/demo/config';
 import { ChangePasswordSchema, type ChangePasswordInput } from '@/validations/account';
 
 /** Wrong current-password attempts allowed per window before the form locks. */
@@ -32,6 +33,7 @@ type Result = { success: true; message: string } | { success: false; message: st
 export const changeMyPassword = async (input: ChangePasswordInput): Promise<Result> => {
   try {
     const session = await requireRole();
+    if (isDemoUser(session.user)) return { success: false, message: DEMO_BLOCKED_MESSAGE };
     const parsed = ChangePasswordSchema.safeParse(input);
     if (!parsed.success) return { success: false, message: parsed.error.issues[0]?.message ?? 'Please check the form.' };
     const { currentPassword, newPassword, revokeOtherSessions } = parsed.data;

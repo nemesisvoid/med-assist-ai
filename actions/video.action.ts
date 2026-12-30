@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { recordAudit } from '@/lib/audit';
 import { createNotification } from '@/lib/notifications';
 import { getVideoAccess } from '@/lib/video-access';
+import { DEMO_BLOCKED_MESSAGE, isDemoUser } from '@/lib/demo/config';
 import { createVideoToken, isVideoConfigured, liveKitUrl } from '@/lib/video';
 
 const CALL_NOTIFICATION_DEDUP_MS = 10 * 60 * 1000;
@@ -24,6 +25,8 @@ const ACCESS_MESSAGES = {
 export const joinVideoCall = async (appointmentId: string) => {
   const session = await getSessionWithRole('PATIENT', 'DOCTOR');
   if (!session) return { success: false as const, message: 'Please sign in to continue.' };
+  // Demo accounts are shared, so a call would connect two strangers' cameras.
+  if (isDemoUser(session.user)) return { success: false as const, message: DEMO_BLOCKED_MESSAGE };
   if (!isVideoConfigured()) return { success: false as const, message: 'Video calls are not set up on this server yet.' };
 
   try {

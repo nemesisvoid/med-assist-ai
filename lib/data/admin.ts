@@ -8,12 +8,16 @@
  * Minimum-necessary principle: admin views expose account and operational metadata
  * only. Clinical content (intake forms, symptoms, SOAP notes, prescriptions) is never
  * selected here.
+ *
+ * Demo separation: every query is limited to the admin's own side (`adminScope`), so the
+ * public demo admin never sees real accounts and demo records don't skew real figures.
  */
 import { formatDoctorName } from '@/lib/utils';
 import { eachDayOfInterval, format, startOfDay, subDays } from 'date-fns';
 
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/authz';
+import { isDemoUser } from '@/lib/demo/config';
 import type { AppointmentPriority, AppointmentStatus, AuditAction, DoctorAvailabilityStatus, Prisma, Role } from '@/generated/prisma/client';
 
 export const ADMIN_PAGE_SIZE = 10;
@@ -37,10 +41,25 @@ const pageCount = (total: number) => Math.max(1, Math.ceil(total / ADMIN_PAGE_SI
 /** Percentage change between two periods; null when there is no baseline. */
 const percentChange = (current: number, previous: number) => (previous === 0 ? null : Math.round(((current - previous) / previous) * 100));
 
+/** Checks the admin role and returns the filters that keep demo and real records apart. */
+async function adminScope() {
+  const { user } = await requireAdmin();
+  const isDemo = isDemoUser(user);
+  return {
+    isDemo,
+    appointments: { patient: { isDemo } } satisfies Prisma.AppointmentWhereInput,
+    // Events without an actor (system, deleted users) belong to the real side.
+    auditLogs: (isDemo ? { actor: { isDemo: true } } : { OR: [{ actorId: null }, { actor: { isDemo: false } }] }) satisfies Prisma.AuditLogWhereInput,
+  };
+}
+
+/** Visitors share the demo accounts, so the demo admin must not see their IP addresses. */
+const hideVisitorIp = <T extends { ipAddress: string | null }>(row: T): T => ({ ...row, ipAddress: row.ipAddress && 'Hidden in demo' });
+
 // ─── Overview ──────────────────────────────────────────────────────────────────
 
 export async function getAdminOverview() {
-  await requireAdmin();
+  const { isDemo, appointments: inScope } = await adminScope();
 
   const now = new Date();
   const last30 = subDays(now, 30);
@@ -60,18 +79,18 @@ export async function getAdminOverview() {
     unassigned,
     suspended,
   ] = await Promise.all([
-    prisma.user.count({ where: { role: 'PATIENT' } }),
-    prisma.user.count({ where: { role: 'PATIENT', createdAt: { gte: last30 } } }),
-    prisma.user.count({ where: { role: 'PATIENT', createdAt: { gte: prev30, lt: last30 } } }),
-    prisma.user.count({ where: { role: 'DOCTOR', banned: false } }),
-    prisma.doctorProfile.count({ where: { availabilityStatus: 'AVAILABLE', user: { banned: false } } }),
-    prisma.appointment.count({ where: { createdAt: { gte: last30 } } }),
-    prisma.appointment.count({ where: { createdAt: { gte: prev30, lt: last30 } } }),
-    prisma.appointment.count({ where: { status: 'COMPLETED', updatedAt: { gte: last30 } } }),
-    prisma.appointment.count({ where: { status: 'CANCELLED', updatedAt: { gte: last30 } } }),
-    prisma.appointment.count({ where: HIGH_RISK_OPEN_WHERE }),
-    prisma.appointment.count({ where: { doctorId: null, status: { in: OPEN_APPOINTMENT_STATUSES } } }),
-    prisma.user.count({ where: { banned: true } }),
+    prisma.user.count({ where: { isDemo, role: 'PATIENT' } }),
+    prisma.user.count({ where: { isDemo, role: 'PATIENT', createdAt: { gte: last30 } } }),
+    prisma.user.count({ where: { isDemo, role: 'PATIENT', createdAt: { gte: prev30, lt: last30 } } }),
+    prisma.user.count({ where: { isDemo, role: 'DOCTOR', banned: false } }),
+    prisma.doctorProfile.count({ where: { availabilityStatus: 'AVAILABLE', user: { isDemo, banned: false } } }),
+    prisma.appointment.count({ where: { ...inScope, createdAt: { gte: last30 } } }),
+    prisma.appointment.count({ where: { ...inScope, createdAt: { gte: prev30, lt: last30 } } }),
+    prisma.appointment.count({ where: { ...inScope, status: 'COMPLETED', updatedAt: { gte: last30 } } }),
+    prisma.appointment.count({ where: { ...inScope, status: 'CANCELLED', updatedAt: { gte: last30 } } }),
+    prisma.appointment.count({ where: { ...inScope, ...HIGH_RISK_OPEN_WHERE } }),
+    prisma.appointment.count({ where: { ...inScope, doctorId: null, status: { in: OPEN_APPOINTMENT_STATUSES } } }),
+    prisma.user.count({ where: { isDemo, banned: true } }),
   ]);
 
   const closed = completed + cancelled;
@@ -89,14 +108,14 @@ export async function getAdminOverview() {
 
 /** Appointments per scheduled day, split into all scheduled vs. completed. */
 export async function getAppointmentTrend(range: TrendRange) {
-  await requireAdmin();
+  const { appointments: inScope } = await adminScope();
 
   const days = TREND_RANGE_DAYS[range];
   const start = startOfDay(subDays(new Date(), days - 1));
   const end = new Date();
 
   const rows = await prisma.appointment.findMany({
-    where: { scheduledAt: { gte: start, lte: end } },
+    where: { ...inScope, scheduledAt: { gte: start, lte: end } },
     select: { scheduledAt: true, status: true },
   });
 
@@ -112,8 +131,8 @@ export async function getAppointmentTrend(range: TrendRange) {
 }
 
 export async function getAppointmentStatusBreakdown() {
-  await requireAdmin();
-  const groups = await prisma.appointment.groupBy({ by: ['status'], _count: { _all: true } });
+  const { appointments: inScope } = await adminScope();
+  const groups = await prisma.appointment.groupBy({ by: ['status'], where: inScope, _count: { _all: true } });
   const order: AppointmentStatus[] = [...OPEN_APPOINTMENT_STATUSES, 'COMPLETED', 'CANCELLED'];
   return order.map(status => ({ status, count: groups.find(g => g.status === status)?._count._all ?? 0 }));
 }
@@ -140,9 +159,9 @@ async function getDoctorAppointmentCounts(doctorIds: string[]) {
 }
 
 export async function getDoctorWorkload(limit = 5) {
-  await requireAdmin();
+  const { isDemo } = await adminScope();
   const doctors = await prisma.user.findMany({
-    where: { role: 'DOCTOR', banned: false },
+    where: { isDemo, role: 'DOCTOR', banned: false },
     select: { id: true, name: true, image: true, doctorProfile: { select: { specialty: true, availabilityStatus: true, imageUrl: true } } },
   });
   const counts = await getDoctorAppointmentCounts(doctors.map(d => d.id));
@@ -154,12 +173,14 @@ export async function getDoctorWorkload(limit = 5) {
 }
 
 export async function getRecentAuditEvents(take = 8) {
-  await requireAdmin();
-  return prisma.auditLog.findMany({
+  const scope = await adminScope();
+  const events = await prisma.auditLog.findMany({
+    where: scope.auditLogs,
     orderBy: { createdAt: 'desc' },
     take,
     include: { actor: { select: { id: true, name: true, role: true } } },
   });
+  return scope.isDemo ? events.map(hideVisitorIp) : events;
 }
 
 // ─── Users ─────────────────────────────────────────────────────────────────────
@@ -188,10 +209,11 @@ export async function listUsers(params: {
   status?: UserStatusFilter;
   page?: number;
 }): Promise<Paginated<UserListItem>> {
-  await requireAdmin();
+  const { isDemo } = await adminScope();
   const page = toPage(params.page);
 
   const where: Prisma.UserWhereInput = {
+    isDemo,
     ...(params.role ? { role: params.role } : {}),
     ...(params.status === 'suspended' ? { banned: true } : {}),
     ...(params.status === 'active' ? { banned: false, emailVerified: true } : {}),
@@ -233,18 +255,21 @@ export async function listUsers(params: {
 }
 
 export async function getUserRoleCounts() {
-  await requireAdmin();
-  const [groups, suspended] = await Promise.all([prisma.user.groupBy({ by: ['role'], _count: { _all: true } }), prisma.user.count({ where: { banned: true } })]);
+  const { isDemo } = await adminScope();
+  const [groups, suspended] = await Promise.all([
+    prisma.user.groupBy({ by: ['role'], where: { isDemo }, _count: { _all: true } }),
+    prisma.user.count({ where: { isDemo, banned: true } }),
+  ]);
   const byRole = (role: Role) => groups.find(g => g.role === role)?._count._all ?? 0;
   return { PATIENT: byRole('PATIENT'), DOCTOR: byRole('DOCTOR'), ADMIN: byRole('ADMIN'), suspended };
 }
 
 export async function getUserDetail(userId: string) {
-  await requireAdmin();
+  const scope = await adminScope();
   const now = new Date();
 
   const user = await prisma.user.findUnique({
-    where: { id: userId },
+    where: { id: userId, isDemo: scope.isDemo },
     select: {
       id: true,
       name: true,
@@ -272,21 +297,23 @@ export async function getUserDetail(userId: string) {
   if (!user) return null;
 
   const activity = await prisma.auditLog.findMany({
-    where: { OR: [{ actorId: userId }, { entityType: 'User', entityId: userId }] },
+    where: { AND: [scope.auditLogs, { OR: [{ actorId: userId }, { entityType: 'User', entityId: userId }] }] },
     orderBy: { createdAt: 'desc' },
     take: 15,
     include: { actor: { select: { id: true, name: true } } },
   });
 
-  return { user, activity };
+  if (!scope.isDemo) return { user, activity };
+  return { user: { ...user, sessions: user.sessions.map(hideVisitorIp) }, activity: activity.map(hideVisitorIp) };
 }
 
 // ─── Doctors ───────────────────────────────────────────────────────────────────
 
 export async function listDoctors(params: { q?: string; availability?: DoctorAvailabilityStatus }) {
-  await requireAdmin();
+  const { isDemo } = await adminScope();
   const doctors = await prisma.user.findMany({
     where: {
+      isDemo,
       role: 'DOCTOR',
       ...(params.q
         ? {
@@ -322,10 +349,10 @@ export async function listDoctors(params: { q?: string; availability?: DoctorAva
 }
 
 export async function getAssignableDoctors() {
-  await requireAdmin();
+  const { isDemo } = await adminScope();
   const doctors = await prisma.user.findMany({
     // Only doctors who can actually sign in (invite accepted) can take appointments.
-    where: { role: 'DOCTOR', banned: false, doctorProfile: { isNot: null }, accounts: { some: {} } },
+    where: { isDemo, role: 'DOCTOR', banned: false, doctorProfile: { isNot: null }, accounts: { some: {} } },
     select: { id: true, name: true, doctorProfile: { select: { specialty: true, availabilityStatus: true, providerType: true, credentials: true } } },
     orderBy: { name: 'asc' },
   });
@@ -353,11 +380,12 @@ export async function listAppointments(params: {
   risk?: 'high';
   page?: number;
 }) {
-  await requireAdmin();
+  const { appointments: inScope } = await adminScope();
   const page = toPage(params.page);
 
   const where: Prisma.AppointmentWhereInput = {
     AND: [
+      inScope,
       params.risk === 'high' ? HIGH_RISK_OPEN_WHERE : {},
       params.status ? { status: params.status } : {},
       params.priority ? { priority: params.priority } : {},
@@ -403,21 +431,24 @@ export async function listAppointments(params: {
 // ─── Audit log ─────────────────────────────────────────────────────────────────
 
 export async function listAuditLogs(params: { action?: AuditAction; q?: string; page?: number }) {
-  await requireAdmin();
+  const scope = await adminScope();
   const page = toPage(params.page);
 
   const where: Prisma.AuditLogWhereInput = {
-    ...(params.action ? { action: params.action } : {}),
-    ...(params.q
-      ? {
-          OR: [
-            { actor: { name: { contains: params.q, mode: 'insensitive' } } },
-            { actor: { email: { contains: params.q, mode: 'insensitive' } } },
-            { summary: { contains: params.q, mode: 'insensitive' } },
-            { entityId: params.q },
-          ],
-        }
-      : {}),
+    AND: [
+      scope.auditLogs,
+      params.action ? { action: params.action } : {},
+      params.q
+        ? {
+            OR: [
+              { actor: { name: { contains: params.q, mode: 'insensitive' } } },
+              { actor: { email: { contains: params.q, mode: 'insensitive' } } },
+              { summary: { contains: params.q, mode: 'insensitive' } },
+              { entityId: params.q },
+            ],
+          }
+        : {},
+    ],
   };
 
   const [items, total] = await Promise.all([
@@ -430,7 +461,7 @@ export async function listAuditLogs(params: { action?: AuditAction; q?: string; 
     prisma.auditLog.count({ where }),
   ]);
 
-  return { items, total, page, pageCount: pageCount(total) };
+  return { items: scope.isDemo ? items.map(hideVisitorIp) : items, total, page, pageCount: pageCount(total) };
 }
 
 /**
@@ -438,10 +469,10 @@ export async function listAuditLogs(params: { action?: AuditAction; q?: string; 
  * Only presence/timestamps of clinical artefacts are selected — never their content.
  */
 export async function getAppointmentDetail(appointmentId: string) {
-  await requireAdmin();
+  const scope = await adminScope();
 
   const appointment = await prisma.appointment.findUnique({
-    where: { id: appointmentId },
+    where: { id: appointmentId, ...scope.appointments },
     select: {
       id: true,
       appointmentType: true,
@@ -476,5 +507,5 @@ export async function getAppointmentDetail(appointmentId: string) {
     include: { actor: { select: { id: true, name: true } } },
   });
 
-  return { appointment, history };
+  return { appointment, history: scope.isDemo ? history.map(hideVisitorIp) : history };
 }

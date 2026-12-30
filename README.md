@@ -13,6 +13,7 @@ MedAssist AI is a telehealth platform that connects patients with doctors and cu
 - [Tech stack](#tech-stack)
 - [Architecture](#architecture)
 - [Getting started](#getting-started)
+- [Demo mode](#demo-mode)
 - [Environment variables](#environment-variables)
 - [Database & migrations](#database--migrations)
 - [Security & privacy](#security--privacy)
@@ -210,6 +211,26 @@ In development, verification, password-reset and invite emails are **printed to 
 | `npm run build` | Generates the Prisma client and builds for production |
 | `npm run start` | Serves the production build |
 | `npm run lint` | Runs ESLint |
+| `npm run demo:reset` | Creates the demo accounts and data, or resets them |
+
+---
+
+## Demo mode
+
+Demo mode adds **Patient**, **Doctor** and **Admin** buttons to the sign-in page. Each opens a shared demo account in one click, and a bar at the top of the app switches between them.
+
+1. Apply the migrations: `npx prisma migrate deploy`.
+2. Create the demo accounts and data: `npm run demo:reset`. It uses the database in `DATABASE_URL`.
+3. Set `DEMO_MODE=true` and `CRON_SECRET` on the app. `vercel.json` schedules a nightly reset that clears what visitors did and moves the appointment dates forward.
+
+How it stays safe next to real accounts:
+
+- **Separate data.** Demo accounts are marked with `User.isDemo`. The demo admin sees only demo records, real admins see only real ones, and patients can only book clinicians on their own side.
+- **No passwords.** The demo accounts have none, so there is nothing to leak or change. Their profile, sessions and sign-in methods can't be edited through the auth API.
+- **Limited admin.** The demo admin can assign and cancel demo appointments and change demo clinicians' availability. New admin actions are blocked for it unless they opt in with `allowDemo` (`actions/admin.action.ts`).
+- **Turned off in the demo:** video calls, file sharing, invitations and clinic settings. AI requests are capped at 30 a day across all visitors (`lib/demo/ai-limit.ts`).
+
+To change the demo people or appointments, edit `lib/demo/dataset.ts` and run `npm run demo:reset` again.
 
 ---
 
@@ -231,7 +252,8 @@ All variables are documented in [`.env.example`](.env.example).
 | `NEXT_PUBLIC_SOCKET_URL`, `SOCKET_PORT` | For chat | Where the Socket.IO server listens (hosts like Render set `PORT`, which takes precedence) |
 | `SOCKET_AUTH_SECRET` | For chat | Signs chat connection tokens. Must be the **same value** on the Next.js app and the socket server |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | For chat attachments | Private Cloudflare R2 bucket for files shared in chat. App only; see [Deployment](#deployment) |
-| `CRON_SECRET` | For chat attachments | Authorises the daily job that deletes uploads that were never sent |
+| `CRON_SECRET` | For chat attachments and demo mode | Authorises the daily jobs: deleting uploads that were never sent, and resetting the demo |
+| `DEMO_MODE` | Optional | Set to `true` to offer the demo accounts on the sign-in page. See [Demo mode](#demo-mode) |
 | `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_URL` | For video calls | LiveKit Cloud project keys and `wss://` URL (`NEXT_PUBLIC_LIVEKIT_URL` is also accepted). App only |
 | `EMAIL_TRANSPORT` | Local testing only | Set to `console` to print emails even in a production build. Never set this on a real deployment |
 
@@ -286,6 +308,7 @@ components/
   doctor/ patient/ messages/
   ui/                   shadcn/ui primitives
 lib/
+  demo/                 demo mode: sign-in plugin, dataset, nightly reset, AI cap
   auth.ts               Better Auth configuration (+ hooks for suspension and audit)
   authz.ts              requireAdmin guards
   audit.ts              audit log writer

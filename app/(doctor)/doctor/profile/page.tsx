@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 
 import { getLoggedInUser } from '@/lib/get-user';
 import { hasPasswordLogin } from '@/lib/data/account';
+import { isDemoUser } from '@/lib/demo/config';
 import { prisma } from '@/lib/prisma';
 import { getClinicSettings } from '@/lib/clinic';
 import { parseOpeningHours } from '@/lib/clinic-hours';
@@ -28,7 +29,7 @@ const ClinicianProfilePage = async () => {
         <div className='rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-800'>
           Your clinician profile hasn’t been set up yet. Please contact an administrator.
         </div>
-        <ChangePasswordForm email={session.user.email} hasPassword={hasPassword} />
+        <ChangePasswordForm email={session.user.email} hasPassword={hasPassword} isDemo={isDemoUser(session.user)} />
       </div>
     );
   }
@@ -56,7 +57,7 @@ const ClinicianProfilePage = async () => {
           workingHours: profile.workingHours ? parseOpeningHours(profile.workingHours) : null,
         }}
       />
-      <ChangePasswordForm email={session.user.email} hasPassword={hasPassword} />
+      <ChangePasswordForm email={session.user.email} hasPassword={hasPassword} isDemo={isDemoUser(session.user)} />
     </div>
   );
 };
